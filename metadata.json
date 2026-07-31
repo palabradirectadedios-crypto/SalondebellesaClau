@@ -1,0 +1,6 @@
+{
+  "name": "Claudia Abdala Salon",
+  "description": "Salón de belleza Claudia Abdala - Agendamiento de citas intuitivo, gestión de horarios, panel administrativo y confirmaciones por WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
