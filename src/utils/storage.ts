@@ -10,25 +10,57 @@ import {
 } from '../data/initialData';
 
 const KEYS = {
-  APPOINTMENTS: 'claudia_abdala_appointments_v7',
-  SERVICES: 'claudia_abdala_services_v7',
-  CATEGORIES: 'claudia_abdala_categories_v7',
-  SCHEDULE: 'claudia_abdala_schedule_v7',
-  BLOCKED_SLOTS: 'claudia_abdala_blocked_v7',
-  SALON_INFO: 'claudia_abdala_info_v7',
-  EMPLOYEES: 'claudia_abdala_employees_v7',
-  PROVIDERS: 'claudia_abdala_providers_v7',
-  PRODUCTS: 'claudia_abdala_products_v7',
-  CLIENTS: 'claudia_abdala_clients_v7',
-  EXPENSES: 'claudia_abdala_expenses_v7',
-  ACCOUNTS_PAYABLE: 'claudia_abdala_ap_v7',
-  ACCOUNTS_RECEIVABLE: 'claudia_abdala_ar_v7',
-  CASH_REGISTERS: 'claudia_abdala_cash_v7',
-  SALES: 'claudia_abdala_sales_v7',
-  SERVICE_MATERIALS: 'claudia_abdala_materials_v7',
-  COMMISSIONS: 'claudia_abdala_commissions_v7',
-  REMINDERS: 'claudia_abdala_reminders_v7',
+  APPOINTMENTS: 'claudia_abdala_appointments_v8',
+  SERVICES: 'claudia_abdala_services_v8',
+  CATEGORIES: 'claudia_abdala_categories_v8',
+  SCHEDULE: 'claudia_abdala_schedule_v8',
+  BLOCKED_SLOTS: 'claudia_abdala_blocked_v8',
+  SALON_INFO: 'claudia_abdala_info_v8',
+  EMPLOYEES: 'claudia_abdala_employees_v8',
+  PROVIDERS: 'claudia_abdala_providers_v8',
+  PRODUCTS: 'claudia_abdala_products_v8',
+  CLIENTS: 'claudia_abdala_clients_v8',
+  EXPENSES: 'claudia_abdala_expenses_v8',
+  ACCOUNTS_PAYABLE: 'claudia_abdala_ap_v8',
+  ACCOUNTS_RECEIVABLE: 'claudia_abdala_ar_v8',
+  CASH_REGISTERS: 'claudia_abdala_cash_v8',
+  SALES: 'claudia_abdala_sales_v8',
+  SERVICE_MATERIALS: 'claudia_abdala_materials_v8',
+  COMMISSIONS: 'claudia_abdala_commissions_v8',
+  REMINDERS: 'claudia_abdala_reminders_v8',
 };
+
+export function syncInitialServiceDefaults(loadedServices: Service[]): Service[] {
+  if (!Array.isArray(loadedServices)) return INITIAL_SERVICES;
+  const initialMap = new Map(INITIAL_SERVICES.map((s) => [s.id, s]));
+  return loadedServices.map((srv) => {
+    const init = initialMap.get(srv.id);
+    if (init) {
+      return {
+        ...srv,
+        durationMinutes: init.durationMinutes,
+        maxBookingTime: init.maxBookingTime,
+        description: init.description,
+      };
+    }
+    return srv;
+  });
+}
+
+export function syncInitialScheduleDefaults(loadedSchedule: DaySchedule[]): DaySchedule[] {
+  if (!Array.isArray(loadedSchedule) || loadedSchedule.length === 0) return DEFAULT_WEEK_SCHEDULE;
+  const defaultMap = new Map(DEFAULT_WEEK_SCHEDULE.map((s) => [s.dayOfWeek, s]));
+  return DEFAULT_WEEK_SCHEDULE.map((defDay) => {
+    const existing = loadedSchedule.find((d) => d.dayOfWeek === defDay.dayOfWeek);
+    if (!existing) return defDay;
+    return {
+      ...existing,
+      isOpen: defDay.isOpen,
+      openTime: defDay.openTime,
+      closeTime: defDay.closeTime,
+    };
+  });
+}
 
 function getItem<T>(key: string, defaultValue: T): T {
   try {
@@ -55,13 +87,19 @@ export const storage = {
   getAppointments: (): Appointment[] => getItem(KEYS.APPOINTMENTS, MOCK_INITIAL_APPOINTMENTS),
   saveAppointments: (data: Appointment[]) => setItem(KEYS.APPOINTMENTS, data),
 
-  getServices: (): Service[] => getItem(KEYS.SERVICES, INITIAL_SERVICES),
+  getServices: (): Service[] => {
+    const stored = getItem(KEYS.SERVICES, INITIAL_SERVICES);
+    return syncInitialServiceDefaults(stored);
+  },
   saveServices: (data: Service[]) => setItem(KEYS.SERVICES, data),
 
   getCategories: (): ServiceCategory[] => getItem(KEYS.CATEGORIES, INITIAL_SERVICE_CATEGORIES),
   saveCategories: (data: ServiceCategory[]) => setItem(KEYS.CATEGORIES, data),
 
-  getSchedule: (): DaySchedule[] => getItem(KEYS.SCHEDULE, DEFAULT_WEEK_SCHEDULE),
+  getSchedule: (): DaySchedule[] => {
+    const stored = getItem(KEYS.SCHEDULE, DEFAULT_WEEK_SCHEDULE);
+    return syncInitialScheduleDefaults(stored);
+  },
   saveSchedule: (data: DaySchedule[]) => setItem(KEYS.SCHEDULE, data),
 
   getBlockedSlots: (): BlockedSlot[] => getItem(KEYS.BLOCKED_SLOTS, []),

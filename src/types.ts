@@ -17,6 +17,7 @@ export interface Service {
   image?: string;
   defaultCommissionPercentage?: number;
   hidePrice?: boolean;
+  maxBookingTime?: string; // HH:mm format e.g. '14:00', '10:00', '11:00'
 }
 
 export interface Employee {

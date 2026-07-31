@@ -27,6 +27,7 @@ export const AdminAdministrationModule: React.FC = () => {
     defaultCommissionPercentage: '40',
     popular: false,
     image: '',
+    maxBookingTime: '',
   });
 
   // Employee modal & form
@@ -80,6 +81,7 @@ export const AdminAdministrationModule: React.FC = () => {
         defaultCommissionPercentage: (s.defaultCommissionPercentage || 40).toString(),
         popular: s.popular || false,
         image: s.image || '',
+        maxBookingTime: s.maxBookingTime || '',
       });
     } else {
       setServiceModal({ open: true, editItem: null });
@@ -92,13 +94,14 @@ export const AdminAdministrationModule: React.FC = () => {
         defaultCommissionPercentage: '40',
         popular: false,
         image: '',
+        maxBookingTime: '',
       });
     }
   };
 
   const handleSaveService = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!serviceForm.name || !serviceForm.price) return;
+    if (!serviceForm.name || serviceForm.price === '') return;
 
     if (serviceModal.editItem) {
       updateService({
@@ -111,6 +114,7 @@ export const AdminAdministrationModule: React.FC = () => {
         defaultCommissionPercentage: parseFloat(serviceForm.defaultCommissionPercentage) || 40,
         popular: serviceForm.popular,
         image: serviceForm.image,
+        maxBookingTime: serviceForm.maxBookingTime || undefined,
       });
     } else {
       addService({
@@ -122,6 +126,7 @@ export const AdminAdministrationModule: React.FC = () => {
         defaultCommissionPercentage: parseFloat(serviceForm.defaultCommissionPercentage) || 40,
         popular: serviceForm.popular,
         image: serviceForm.image || 'https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&q=80&w=600',
+        maxBookingTime: serviceForm.maxBookingTime || undefined,
       });
     }
     setServiceModal({ open: false, editItem: null });
@@ -578,6 +583,17 @@ export const AdminAdministrationModule: React.FC = () => {
                     className="w-full bg-[#FDFCFB] border border-[#E5E1DA] rounded-xl px-3 py-2 text-[#2D2926] font-semibold"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] uppercase text-[#8C8376] font-semibold mb-1">Hora Máxima de Cita (Opcional)</label>
+                <input
+                  type="time"
+                  value={serviceForm.maxBookingTime}
+                  onChange={(e) => setServiceForm({ ...serviceForm, maxBookingTime: e.target.value })}
+                  className="w-full bg-[#FDFCFB] border border-[#E5E1DA] rounded-xl px-3 py-2 text-[#2D2926]"
+                />
+                <p className="text-[9px] text-[#8C8376] mt-0.5">Ej: 14:00 (Tinte), 10:00 (Mechas/Balayage), 11:00 (Alisado). Deja vacío si no tiene límite.</p>
               </div>
 
               <div>

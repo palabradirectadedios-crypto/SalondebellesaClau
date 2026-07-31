@@ -75,7 +75,7 @@ export function calculateAvailableSlots(
 
   // Get specific time blocks for this date
   const dateSpecificBlocks = blockedSlots.filter(
-    (b) => b.date === dateStr && b.startTime && b.endTime
+    (b) => b.date === dateStr
   );
 
   // Check active employees
@@ -113,6 +113,20 @@ export function calculateAvailableSlots(
         time: slotStartStr,
         available: false,
         reason: 'Hora pasada',
+      });
+      continue;
+    }
+
+    // 1b. Maximum booking start time rule for specific services (e.g. tinte max 2pm, mechas max 10am, alisados max 11am)
+    const restrictedService = selectedServices.find(
+      (s) => s.maxBookingTime && timeToMinutes(slotStartStr) > timeToMinutes(s.maxBookingTime)
+    );
+    if (restrictedService && restrictedService.maxBookingTime) {
+      const formattedMax = restrictedService.maxBookingTime;
+      slots.push({
+        time: slotStartStr,
+        available: false,
+        reason: `Hora límite superada (${restrictedService.name} debe agendarse a más tardar a las ${formattedMax})`,
       });
       continue;
     }

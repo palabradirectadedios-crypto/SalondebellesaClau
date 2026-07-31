@@ -189,8 +189,13 @@ export const BookingModal: React.FC = () => {
 
                         <div>
                           <p className="font-serif font-normal text-base text-[#2D2926]">{service.name}</p>
-                          <p className="text-[11px] text-[#8C8376] flex items-center gap-2">
+                          <p className="text-[11px] text-[#8C8376] flex flex-wrap items-center gap-2">
                             <span>⏱ {service.durationMinutes} min</span>
+                            {service.maxBookingTime && (
+                              <span className="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] px-1.5 py-0.5 rounded">
+                                Agendar máximo hasta las {service.maxBookingTime}
+                              </span>
+                            )}
                           </p>
                         </div>
                       </div>

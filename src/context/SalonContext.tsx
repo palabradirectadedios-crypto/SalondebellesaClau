@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useFirestoreSync } from '../utils/firestoreSync';
 import {
   Appointment, Service, DaySchedule, BlockedSlot, SalonInfo, AppointmentStatus,
   Employee, Provider, Product, Client, Expense, AccountPayable, AccountReceivable,
   CashRegister, Sale, ServiceCategory, ServiceMaterial, CommissionRecord, ClientReminder
 } from '../types';
-import { storage } from '../utils/storage';
+import { storage, syncInitialServiceDefaults, syncInitialScheduleDefaults } from '../utils/storage';
 import { generateReferenceCode } from '../utils/availability';
 
 interface ToastMessage {
@@ -187,27 +188,27 @@ export const SalonProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Sync to storage
-  useEffect(() => storage.saveAppointments(appointments), [appointments]);
-  useEffect(() => storage.saveServices(services), [services]);
-  useEffect(() => storage.saveCategories(categories), [categories]);
-  useEffect(() => storage.saveSchedule(schedule), [schedule]);
-  useEffect(() => storage.saveBlockedSlots(blockedSlots), [blockedSlots]);
-  useEffect(() => storage.saveEmployees(employees), [employees]);
-  useEffect(() => storage.saveProviders(providers), [providers]);
-  useEffect(() => storage.saveProducts(products), [products]);
-  useEffect(() => storage.saveClients(clients), [clients]);
-  useEffect(() => storage.saveExpenses(expenses), [expenses]);
-  useEffect(() => storage.saveAccountsPayable(accountsPayable), [accountsPayable]);
-  useEffect(() => storage.saveAccountsReceivable(accountsReceivable), [accountsReceivable]);
-  useEffect(() => storage.saveCashRegisters(cashRegisters), [cashRegisters]);
-  useEffect(() => storage.saveSales(sales), [sales]);
-  useEffect(() => storage.saveServiceMaterials(serviceMaterials), [serviceMaterials]);
-  useEffect(() => storage.saveCommissions(commissions), [commissions]);
-  useEffect(() => storage.saveReminders(reminders), [reminders]);
+  // Real-time Firestore & localStorage sync across all users and devices
+  useFirestoreSync('salon_info', salonInfo, setSalonInfo, storage.saveSalonInfo);
+  useFirestoreSync('services', services, setServices, storage.saveServices, syncInitialServiceDefaults);
+  useFirestoreSync('categories', categories, setCategories, storage.saveCategories);
+  useFirestoreSync('appointments', appointments, setAppointments, storage.saveAppointments);
+  useFirestoreSync('schedule', schedule, setSchedule, storage.saveSchedule, syncInitialScheduleDefaults);
+  useFirestoreSync('blocked_slots', blockedSlots, setBlockedSlots, storage.saveBlockedSlots);
+  useFirestoreSync('employees', employees, setEmployees, storage.saveEmployees);
+  useFirestoreSync('providers', providers, setProviders, storage.saveProviders);
+  useFirestoreSync('products', products, setProducts, storage.saveProducts);
+  useFirestoreSync('clients', clients, setClients, storage.saveClients);
+  useFirestoreSync('expenses', expenses, setExpenses, storage.saveExpenses);
+  useFirestoreSync('accounts_payable', accountsPayable, setAccountsPayable, storage.saveAccountsPayable);
+  useFirestoreSync('accounts_receivable', accountsReceivable, setAccountsReceivable, storage.saveAccountsReceivable);
+  useFirestoreSync('cash_registers', cashRegisters, setCashRegisters, storage.saveCashRegisters);
+  useFirestoreSync('sales', sales, setSales, storage.saveSales);
+  useFirestoreSync('service_materials', serviceMaterials, setServiceMaterials, storage.saveServiceMaterials);
+  useFirestoreSync('commissions', commissions, setCommissions, storage.saveCommissions);
+  useFirestoreSync('reminders', reminders, setReminders, storage.saveReminders);
 
   useEffect(() => {
-    storage.saveSalonInfo(salonInfo);
     if (salonInfo.logoUrl) {
       let link: HTMLLinkElement | null = document.querySelector("link[rel*='icon']");
       if (!link) {
@@ -343,14 +344,41 @@ export const SalonProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return newApt;
   };
 
+  const isNonFixedPriceAppointment = (apt: Appointment): boolean => {
+    if (apt.totalPrice === 0) return true;
+    const aptServices = services.filter((s) => apt.serviceIds?.includes(s.id));
+    if (aptServices.some((s) => s.hidePrice || s.price === 0)) return true;
+    if (apt.serviceNames.some((n) => /tinte|mecha|balayage|alisado/i.test(n))) return true;
+    return false;
+  };
+
   const approveAppointment = (id: string): Appointment | null => {
     let updatedApt: Appointment | null = null;
+    const targetApt = appointments.find((a) => a.id === id);
+
+    let assignedEmpId = targetApt?.employeeId;
+    let assignedEmpName = targetApt?.employeeName;
+
+    if (targetApt && !assignedEmpId) {
+      const targetServices = services.filter((s) => targetApt.serviceIds?.includes(s.id));
+      const activeEmps = employees.filter((e) => e.active);
+      const matchedEmp = activeEmps.find((e) =>
+        targetServices.some((srv) => e.serviceIds && e.serviceIds.includes(srv.id))
+      );
+      if (matchedEmp) {
+        assignedEmpId = matchedEmp.id;
+        assignedEmpName = matchedEmp.name;
+      }
+    }
+
     setAppointments((prev) =>
       prev.map((apt) => {
         if (apt.id === id) {
           updatedApt = {
             ...apt,
             status: 'approved',
+            employeeId: assignedEmpId || apt.employeeId,
+            employeeName: assignedEmpName || apt.employeeName,
             approvedAt: new Date().toISOString(),
           };
           return updatedApt;
@@ -358,12 +386,49 @@ export const SalonProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return apt;
       })
     );
+
+    if (targetApt) {
+      const isVariablePrice = isNonFixedPriceAppointment(targetApt);
+      if (isVariablePrice && assignedEmpId) {
+        const emp = employees.find((e) => e.id === assignedEmpId);
+        const empName = emp?.name || assignedEmpName || 'Profesional';
+        const blockReason = `Agenda cerrada por servicio sin valor fijo (${targetApt.serviceNames.join(', ')}) - Cita #${targetApt.referenceCode}`;
+
+        setBlockedSlots((prev) => {
+          const alreadyBlocked = prev.some(
+            (b) => b.date === targetApt.date && b.employeeId === assignedEmpId && b.startTime === targetApt.timeSlot
+          );
+          if (alreadyBlocked) return prev;
+          return [
+            ...prev,
+            {
+              id: `block-auto-${Date.now()}`,
+              date: targetApt.date,
+              employeeId: assignedEmpId,
+              startTime: targetApt.timeSlot,
+              endTime: '23:59',
+              reason: blockReason,
+            },
+          ];
+        });
+
+        showToast(
+          'Cita Aprobada y Agenda Cerrada',
+          `Se cerró la agenda del resto del día para ${empName} (${targetApt.date} a partir de las ${targetApt.timeSlot}).`,
+          'success'
+        );
+        return updatedApt;
+      }
+    }
+
     showToast('Cita Aprobada', 'Se ha actualizado el estado a Aprobada.', 'success');
     return updatedApt;
   };
 
   const rejectAppointment = (id: string, reason?: string): Appointment | null => {
     let updatedApt: Appointment | null = null;
+    const targetApt = appointments.find((a) => a.id === id);
+
     setAppointments((prev) =>
       prev.map((apt) => {
         if (apt.id === id) {
@@ -377,6 +442,11 @@ export const SalonProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return apt;
       })
     );
+
+    if (targetApt?.referenceCode) {
+      setBlockedSlots((prev) => prev.filter((b) => !b.reason.includes(targetApt.referenceCode)));
+    }
+
     showToast('Cita Rechazada', 'El estado de la cita fue cambiado a Rechazada.', 'warning');
     return updatedApt;
   };
@@ -449,14 +519,22 @@ export const SalonProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const cancelAppointment = (id: string) => {
+    const targetApt = appointments.find((a) => a.id === id);
     setAppointments((prev) =>
       prev.map((apt) => (apt.id === id ? { ...apt, status: 'cancelled' as AppointmentStatus } : apt))
     );
+    if (targetApt?.referenceCode) {
+      setBlockedSlots((prev) => prev.filter((b) => !b.reason.includes(targetApt.referenceCode)));
+    }
     showToast('Cita Cancelada', 'Cita cancelada.', 'info');
   };
 
   const deleteAppointment = (id: string) => {
+    const targetApt = appointments.find((a) => a.id === id);
     setAppointments((prev) => prev.filter((apt) => apt.id !== id));
+    if (targetApt?.referenceCode) {
+      setBlockedSlots((prev) => prev.filter((b) => !b.reason.includes(targetApt.referenceCode)));
+    }
     showToast('Cita Eliminada', 'La cita fue eliminada permanentemente.', 'info');
   };
 

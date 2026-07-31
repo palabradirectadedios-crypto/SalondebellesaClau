@@ -137,9 +137,16 @@ export const ServicesSection: React.FC = () => {
                 {/* Footer details */}
                 <div className="p-6 pt-0 mt-auto border-t border-[#E5E1DA] pt-4 flex items-center justify-between">
                   <div>
-                    <div className="flex items-center gap-1 text-[#8C8376] text-[11px] font-mono">
-                      <Clock className="w-3.5 h-3.5 text-[#C4A484]" />
-                      <span>{service.durationMinutes} min</span>
+                    <div className="flex flex-wrap items-center gap-2 text-[#8C8376] text-[11px] font-mono">
+                      <div className="flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 text-[#C4A484]" />
+                        <span>{service.durationMinutes} min</span>
+                      </div>
+                      {service.maxBookingTime && (
+                        <span className="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] px-2 py-0.5 rounded-md font-sans">
+                          Cita máx: {service.maxBookingTime}
+                        </span>
+                      )}
                     </div>
                     {!service.hidePrice && (
                       <p className="font-serif text-xl font-normal text-[#2D2926] mt-0.5">
