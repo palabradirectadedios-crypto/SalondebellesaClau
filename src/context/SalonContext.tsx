@@ -68,7 +68,15 @@ interface SalonContextType {
   }) => Appointment;
   approveAppointment: (id: string) => Appointment | null;
   rejectAppointment: (id: string, reason?: string) => Appointment | null;
-  completeAppointment: (id: string) => void;
+  updateAppointmentPrice: (id: string, newPrice: number) => void;
+  completeAppointment: (
+    id: string,
+    options?: {
+      customPrice?: number;
+      paymentMethod?: 'efectivo' | 'transferencia' | 'tarjeta' | 'credito';
+      employeeId?: string;
+    }
+  ) => void;
   cancelAppointment: (id: string) => void;
   deleteAppointment: (id: string) => void;
   markReminderSent: (id: string) => void;
@@ -373,11 +381,71 @@ export const SalonProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return updatedApt;
   };
 
-  const completeAppointment = (id: string) => {
+  const updateAppointmentPrice = (id: string, newPrice: number) => {
     setAppointments((prev) =>
-      prev.map((apt) => (apt.id === id ? { ...apt, status: 'completed' as AppointmentStatus } : apt))
+      prev.map((apt) => (apt.id === id ? { ...apt, totalPrice: Math.max(0, newPrice) } : apt))
     );
-    showToast('Cita Completada', 'Marcada como atendida con éxito.', 'info');
+    showToast('Precio de Cita Actualizado', `Se definió el valor en $${Math.max(0, newPrice).toLocaleString('es-CO')}.`, 'success');
+  };
+
+  const completeAppointment = (
+    id: string,
+    options?: {
+      customPrice?: number;
+      paymentMethod?: 'efectivo' | 'transferencia' | 'tarjeta' | 'credito';
+      employeeId?: string;
+    }
+  ) => {
+    const targetApt = appointments.find((a) => a.id === id);
+    if (!targetApt) return;
+
+    const finalPrice = options?.customPrice !== undefined ? Math.max(0, options.customPrice) : targetApt.totalPrice;
+    const paymentMethod = options?.paymentMethod || 'efectivo';
+    const assignedEmpId = options?.employeeId || targetApt.employeeId;
+    const empObj = employees.find((e) => e.id === assignedEmpId);
+
+    setAppointments((prev) =>
+      prev.map((apt) => {
+        if (apt.id === id) {
+          return {
+            ...apt,
+            status: 'completed' as AppointmentStatus,
+            totalPrice: finalPrice,
+            employeeId: assignedEmpId,
+            employeeName: empObj?.name || apt.employeeName,
+          };
+        }
+        return apt;
+      })
+    );
+
+    // Build items for automatic sales entry
+    const saleItems = targetApt.serviceNames.map((name, idx) => ({
+      type: 'service' as const,
+      id: targetApt.serviceIds[idx] || `srv-${idx}`,
+      name: name,
+      price: idx === 0 ? finalPrice : 0,
+      quantity: 1,
+      employeeId: assignedEmpId,
+      employeeName: empObj?.name || targetApt.employeeName,
+    }));
+
+    const matchedClient = clients.find((c) => c.whatsapp === targetApt.clientWhatsapp);
+
+    // Register sale in contabilidad, caja, and reportes
+    createSale({
+      clientId: matchedClient?.id,
+      clientName: targetApt.clientName,
+      clientWhatsapp: targetApt.clientWhatsapp,
+      employeeId: assignedEmpId,
+      employeeName: empObj?.name || targetApt.employeeName,
+      items: saleItems,
+      discount: 0,
+      paymentMethod: paymentMethod,
+      cashReceived: finalPrice,
+    });
+
+    showToast('Cita Atendida y Cargada a Contabilidad', `Cita #${targetApt.referenceCode} finalizada con éxito.`, 'info');
   };
 
   const cancelAppointment = (id: string) => {
@@ -896,6 +964,7 @@ export const SalonProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         createAppointment,
         approveAppointment,
         rejectAppointment,
+        updateAppointmentPrice,
         completeAppointment,
         cancelAppointment,
         deleteAppointment,

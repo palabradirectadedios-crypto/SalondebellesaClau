@@ -3,6 +3,8 @@ import { useSalon } from '../../context/SalonContext';
 import { Appointment, Service, DaySchedule, BlockedSlot } from '../../types';
 import { WhatsappCopyModal } from './WhatsappCopyModal';
 import { ManualBookingModal } from './ManualBookingModal';
+import { CompleteAppointmentModal } from './CompleteAppointmentModal';
+import { EditAppointmentPriceModal } from './EditAppointmentPriceModal';
 import { openWhatsappWeb } from '../../utils/whatsapp';
 import {
   AdminAccountingModule,
@@ -163,6 +165,10 @@ export const AdminDashboard: React.FC = () => {
 
   // Manual booking modal
   const [showManualModal, setShowManualModal] = useState(false);
+
+  // Complete appointment modal & Edit price modal
+  const [completingApt, setCompletingApt] = useState<Appointment | null>(null);
+  const [editingPriceApt, setEditingPriceApt] = useState<Appointment | null>(null);
 
   // Block date form state
   const [blockDate, setBlockDate] = useState('');
@@ -658,9 +664,24 @@ export const AdminDashboard: React.FC = () => {
                               <Clock className="w-3.5 h-3.5 text-[#C4A484]" />
                               <span>{apt.timeSlot} hrs ({apt.totalDurationMinutes} min)</span>
                             </span>
-                            <span className="font-serif font-normal text-[#2D2926] text-sm">
-                              ${(apt.totalPrice || 0).toLocaleString('es-CO')}
-                            </span>
+                            <div className="flex items-center gap-1.5 font-serif font-semibold text-[#2D2926] text-sm">
+                              <span>${(apt.totalPrice || 0).toLocaleString('es-CO')}</span>
+                              <button
+                                onClick={() => setEditingPriceApt(apt)}
+                                className="p-1 text-[#8C8376] hover:text-[#C4A484] hover:bg-[#F5EFE6] rounded-md transition-colors"
+                                title="Editar/definir precio de la cita"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              {apt.totalPrice === 0 && (
+                                <button
+                                  onClick={() => setEditingPriceApt(apt)}
+                                  className="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-md hover:bg-amber-100 font-sans transition-all"
+                                >
+                                  💲 Definir Precio
+                                </button>
+                              )}
+                            </div>
                           </div>
 
                           {apt.notes && (
@@ -703,7 +724,7 @@ export const AdminDashboard: React.FC = () => {
                               </button>
 
                               <button
-                                onClick={() => completeAppointment(apt.id)}
+                                onClick={() => setCompletingApt(apt)}
                                 className="bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-xs font-medium px-3.5 py-3 sm:py-2 rounded-xl flex items-center justify-center gap-1 transition-all w-full sm:w-auto"
                               >
                                 <UserCheck className="w-3.5 h-3.5 text-purple-600" />
@@ -1489,6 +1510,17 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Complete Appointment & Edit Price Modals */}
+      <CompleteAppointmentModal
+        appointment={completingApt}
+        onClose={() => setCompletingApt(null)}
+      />
+
+      <EditAppointmentPriceModal
+        appointment={editingPriceApt}
+        onClose={() => setEditingPriceApt(null)}
+      />
 
     </div>
   );

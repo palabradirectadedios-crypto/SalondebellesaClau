@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { useSalon } from '../../../context/SalonContext';
-import { Calendar, Clock, UserCheck, Lock, Unlock, CheckCircle2, XCircle, Phone, Filter, ShieldAlert, Trash2 } from 'lucide-react';
+import { Calendar, Clock, UserCheck, Lock, Unlock, CheckCircle2, XCircle, Phone, Filter, ShieldAlert, Trash2, Pencil } from 'lucide-react';
 import { Appointment } from '../../../types';
+import { CompleteAppointmentModal } from '../CompleteAppointmentModal';
+import { EditAppointmentPriceModal } from '../EditAppointmentPriceModal';
 
 export const AdminAgendaModule: React.FC = () => {
   const {
@@ -12,6 +14,10 @@ export const AdminAgendaModule: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  // Modals for completing appointment & editing price
+  const [completingApt, setCompletingApt] = useState<Appointment | null>(null);
+  const [editingPriceApt, setEditingPriceApt] = useState<Appointment | null>(null);
 
   // Block slot modal form
   const [blockForm, setBlockForm] = useState({
@@ -112,10 +118,27 @@ export const AdminAgendaModule: React.FC = () => {
                       Servicios: <strong className="text-[#2D2926]">{apt.serviceNames.join(', ')}</strong>
                     </p>
 
-                    <div className="flex items-center gap-3 text-[10px] text-[#8C8376]">
+                    <div className="flex flex-wrap items-center gap-3 text-[10px] text-[#8C8376]">
                       <span>Profesional: <strong>{apt.employeeName || 'Por Asignar'}</strong></span>
                       <span>Duración: {apt.totalDurationMinutes} min</span>
-                      <span>Total: <strong>${(apt.totalPrice || 0).toLocaleString()}</strong></span>
+                      <span className="flex items-center gap-1">
+                        Total: <strong className="text-[#2D2926]">${(apt.totalPrice || 0).toLocaleString()}</strong>
+                        <button
+                          onClick={() => setEditingPriceApt(apt)}
+                          className="p-0.5 text-[#8C8376] hover:text-[#C4A484] hover:bg-[#F5EFE6] rounded transition-colors"
+                          title="Editar/definir precio"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                        {apt.totalPrice === 0 && (
+                          <button
+                            onClick={() => setEditingPriceApt(apt)}
+                            className="text-[9px] bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded font-sans transition-all"
+                          >
+                            💲 Definir Precio
+                          </button>
+                        )}
+                      </span>
                     </div>
                   </div>
 
@@ -142,7 +165,7 @@ export const AdminAgendaModule: React.FC = () => {
 
                     {apt.status === 'approved' && (
                       <button
-                        onClick={() => completeAppointment(apt.id)}
+                        onClick={() => setCompletingApt(apt)}
                         className="bg-[#2D2926] hover:bg-[#C4A484] text-white px-3 py-1.5 rounded-xl text-[10px] font-semibold transition-all"
                       >
                         Marcar Atendida
@@ -260,6 +283,17 @@ export const AdminAgendaModule: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Complete Appointment & Edit Price Modals */}
+      <CompleteAppointmentModal
+        appointment={completingApt}
+        onClose={() => setCompletingApt(null)}
+      />
+
+      <EditAppointmentPriceModal
+        appointment={editingPriceApt}
+        onClose={() => setEditingPriceApt(null)}
+      />
     </div>
   );
 };
